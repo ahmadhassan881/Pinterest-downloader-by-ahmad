@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Pinterest Downloader</title>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+        <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+        <style>
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            :root {
+                --bg: #0d0d0d;
+                --surface: #161616;
+                --card: #1e1e1e;
+                --border: #2a2a2a;
+                --accent: #e60023;
+                --accent2: #ff4d6a;
+                --text: #f0f0f0;
+                --muted: #888;
+                --radius: 14px;
+            }
+
+            body {
+                background: var(--bg);
+                color: var(--text);
+                font-family: "Exo 2", sans-serif;
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+
+            /* ── NOISE OVERLAY ── */
+            body::before {
+                content: "";
+                position: fixed;
+                inset: 0;
+                background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+                pointer-events: none;
+                z-index: 0;
+            }
+
+            /* ── TOAST ── */
+            #toast-container {
+                position: fixed;
+                top: 24px;
+                right: 24px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                z-index: 9999;
+            }
+            .toast {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 13px 18px;
+                background: var(--card);
+                border-left: 4px solid var(--accent);
+                border-radius: var(--radius);
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+                font-weight: 700;
+                font-size: 14px;
+                animation: slideIn 0.3s ease forwards;
+                min-width: 260px;
+                max-width: 340px;
+            }
+            .toast.success {
+                border-color: #22c55e;
+            }
+            .toast.success i {
+                color: #22c55e;
+            }
+            .toast.error {
+                border-color: var(--accent);
+            }
+            .toast.error i {
+                color: var(--accent2);
+            }
+            .toast.fade-out {
+                animation: slideOut 0.4s ease forwards;
+            }
+            @keyframes slideIn {
+                from {
+                    opacity: 0;
+                    transform: translateX(60px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateX(0);
+                }
+            }
+            @keyframes slideOut {
+                from {
+                    opacity: 1;
+                    transform: translateX(0);
+                }
+                to {
+                    opacity: 0;
+                    transform: translateX(60px);
+                }
+            }
+
+            /* ── HEADER ── */
+            header {
+                width: 100%;
+                max-width: 700px;
+                padding: 60px 20px 10px;
+                text-align: center;
+                position: relative;
+                z-index: 1;
+            }
+            .logo-wrap {
+                display: inline-flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 14px;
+            }
+            .logo-icon {
+                width: 52px;
+                height: 52px;
+                background: var(--accent);
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 24px;
+                color: #fff;
+                box-shadow: 0 0 30px rgba(230, 0, 35, 0.45);
+            }
+            header h1 {
+                font-size: clamp(26px, 6vw, 42px);
+                font-weight: 900;
+                letter-spacing: -1px;
+                line-height: 1.1;
+            }
+            header h1 span {
+                color: var(--accent2);
+            }
+            header p {
+                color: var(--muted);
+                font-size: 15px;
+                margin-top: 8px;
+                font-weight: 700;
+            }
+
+            /* ── MAIN CARD ── */
+            main {
+                width: 100%;
+                max-width: 700px;
+                padding: 30px 20px 40px;
+                position: relative;
+                z-index: 1;
+            }
+
+            .input-card {
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 28px 24px;
+                box-shadow: 0 4px 40px rgba(0, 0, 0, 0.4);
+            }
+
+            .input-label {
+                font-size: 11px;
+                font-weight: 900;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+                color: var(--muted);
+                margin-bottom: 10px;
+                display: flex;
+                align-items: center;
+                gap: 7px;
+            }
+            .input-label i {
+                color: var(--accent);
+                font-size: 12px;
+            }
+
+            .input-row {
+                display: flex;
+                gap: 10px;
+            }
+
+            .url-input {
+                flex: 1;
+                background: var(--card);
+                border: 1.5px solid var(--border);
+                border-radius: 10px;
+                padding: 14px 16px;
+                color: var(--text);
+                font-family: "Share Tech Mono", monospace;
+                font-size: 14px;
+                outline: none;
+                transition:
+                    border-color 0.25s,
+                    box-shadow 0.25s;
+            }
+            .url-input:focus {
+                border-color: var(--accent);
+                box-shadow: 0 0 0 3px rgba(230, 0, 35, 0.15);
+            }
+            .url-input::placeholder {
+                color: #444;
+            }
+
+            .btn-download {
+                background: var(--accent);
+                color: #fff;
+                border: none;
+                border-radius: 10px;
+                padding: 14px 22px;
+                font-family: "Exo 2", sans-serif;
+                font-weight: 900;
+                font-size: 15px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                transition:
+                    background 0.2s,
+                    transform 0.15s,
+                    box-shadow 0.2s;
+                white-space: nowrap;
+                box-shadow: 0 4px 20px rgba(230, 0, 35, 0.35);
+            }
+            .btn-download:hover {
+                background: var(--accent2);
+                box-shadow: 0 6px 28px rgba(230, 0, 35, 0.55);
+            }
+            .btn-download:active {
+                transform: scale(0.97);
+            }
+            .btn-download:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+            /* ── SPINNER ── */
+            .spinner {
+                display: none;
+            }
+            .spinner.active {
+                display: inline-block;
+            }
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+            .fa-spin-custom {
+                animation: spin 0.7s linear infinite;
+            }
+
+            /* ── DIVIDER ── */
+            .divider {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin: 24px 0 20px;
+                color: var(--muted);
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+            }
+            .divider::before,
+            .divider::after {
+                content: "";
+                flex: 1;
+                height: 1px;
+                background: var(--border);
+            }
+
+            /* ── RESULT CARD ── */
+            #result-section {
+                display: none;
+            }
+
+            .result-card {
+                background: var(--card);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                overflow: hidden;
+                box-shadow: 0 6px 40px rgba(0, 0, 0, 0.5);
+                animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            }
+            @keyframes popIn {
+                from {
+                    opacity: 0;
+                    transform: scale(0.95) translateY(10px);
+                }
+                to {
+                    opacity: 1;
+                    transform: scale(1) translateY(0);
+                }
+            }
+
+            .result-img-wrap {
+                position: relative;
+                background: #111;
+                text-align: center;
+            }
+            .result-img-wrap img {
+                max-width: 100%;
+                max-height: 480px;
+                object-fit: contain;
+                display: block;
+                margin: 0 auto;
+            }
+            .img-badge {
+                position: absolute;
+                top: 12px;
+                left: 12px;
+                background: rgba(0, 0, 0, 0.75);
+                backdrop-filter: blur(6px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-size: 11px;
+                font-weight: 900;
+                letter-spacing: 1.5px;
+                text-transform: uppercase;
+                color: var(--muted);
+            }
+
+            .result-footer {
+                padding: 18px 20px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                border-top: 1px solid var(--border);
+                flex-wrap: wrap;
+            }
+            .result-info {
+                font-size: 13px;
+                font-weight: 700;
+                color: var(--muted);
+                display: flex;
+                align-items: center;
+                gap: 7px;
+            }
+            .result-info i {
+                color: var(--accent);
+            }
+
+            .btn-save {
+                background: linear-gradient(135deg, var(--accent), var(--accent2));
+                color: #fff;
+                border: none;
+                border-radius: 9px;
+                padding: 12px 22px;
+                font-family: "Exo 2", sans-serif;
+                font-weight: 900;
+                font-size: 14px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                transition:
+                    opacity 0.2s,
+                    transform 0.15s,
+                    box-shadow 0.2s;
+                box-shadow: 0 4px 18px rgba(230, 0, 35, 0.4);
+                text-decoration: none;
+            }
+            .btn-save:hover {
+                opacity: 0.88;
+                box-shadow: 0 6px 26px rgba(230, 0, 35, 0.55);
+            }
+            .btn-save:active {
+                transform: scale(0.97);
+            }
+
+            /* ── HOW TO ── */
+            .how-section {
+                margin-top: 30px;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 22px 24px;
+            }
+            .how-title {
+                font-size: 11px;
+                font-weight: 900;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+                color: var(--muted);
+                margin-bottom: 16px;
+                display: flex;
+                align-items: center;
+                gap: 7px;
+            }
+            .how-title i {
+                color: var(--accent);
+            }
+            .steps {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
+            .step {
+                display: flex;
+                align-items: flex-start;
+                gap: 14px;
+            }
+            .step-num {
+                width: 30px;
+                height: 30px;
+                flex-shrink: 0;
+                border-radius: 50%;
+                background: rgba(230, 0, 35, 0.15);
+                border: 1.5px solid rgba(230, 0, 35, 0.3);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 12px;
+                font-weight: 900;
+                color: var(--accent2);
+            }
+            .step-text {
+                font-size: 14px;
+                font-weight: 700;
+                color: var(--muted);
+                padding-top: 5px;
+            }
+            .step-text strong {
+                color: var(--text);
+                font-weight: 900;
+            }
+
+            /* ── FOOTER ── */
+            footer {
+                width: 100%;
+                text-align: center;
+                padding: 22px 20px 30px;
+                font-size: 13px;
+                font-weight: 700;
+                color: #444;
+                border-top: 1px solid var(--border);
+                margin-top: auto;
+                position: relative;
+                z-index: 1;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+            }
+            footer i {
+                color: var(--accent);
+                font-size: 15px;
+            }
+
+            @media (max-width: 500px) {
+                .input-row {
+                    flex-direction: column;
+                }
+                .btn-download {
+                    justify-content: center;
+                }
+                .result-footer {
+                    flex-direction: column;
+                    align-items: stretch;
+                }
+                .btn-save {
+                    justify-content: center;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <!-- TOAST CONTAINER -->
+        <div id="toast-container"></div>
+
+        <!-- HEADER -->
+        <header>
+            <div class="logo-wrap">
+                <div class="logo-icon"><i class="fa-brands fa-pinterest"></i></div>
+            </div>
+            <h1>Pinterest <span>Downloader</span></h1>
+            <p>Download any Pinterest image in one click — fast &amp; free</p>
+        </header>
+
+        <!-- MAIN -->
+        <main>
+            <div class="input-card">
+                <div class="input-label"> <i class="fa-solid fa-link"></i> PASTE PINTEREST URL </div>
+                <div class="input-row">
+                    <input type="url" id="urlInput" class="url-input" placeholder="https://pin.it/xxxxx  or  https://www.pinterest.com/pin/..." autocomplete="off" spellcheck="false" />
+                    <button class="btn-download" id="fetchBtn" onclick="fetchPin()">
+                        <i class="fa-solid fa-magnifying-glass" id="btnIcon"></i>
+                        <span id="btnText">FETCH</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- RESULT -->
+            <div id="result-section">
+                <div class="divider">RESULT</div>
+                <div class="result-card">
+                    <div class="result-img-wrap">
+                        <span class="img-badge"><i class="fa-regular fa-image"></i> &nbsp;PREVIEW</span>
+                        <img id="previewImg" src="" alt="Pinterest Image" />
+                    </div>
+                    <div class="result-footer">
+                        <div class="result-info">
+                            <i class="fa-solid fa-circle-check"></i>
+                            Image ready to download
+                        </div>
+                        <a id="downloadBtn" href="#" target="_blank" class="btn-save"> <i class="fa-solid fa-download"></i> DOWNLOAD IMAGE </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HOW TO USE -->
+            <div class="how-section">
+                <div class="how-title"><i class="fa-solid fa-circle-info"></i> HOW TO USE</div>
+                <div class="steps">
+                    <div class="step">
+                        <div class="step-num">1</div>
+                        <div class="step-text">Open Pinterest and <strong>copy the pin URL</strong> from your browser or the share button.</div>
+                    </div>
+                    <div class="step">
+                        <div class="step-num">2</div>
+                        <div class="step-text"><strong>Paste the URL</strong> in the input field above and click <strong>FETCH</strong>.</div>
+                    </div>
+                    <div class="step">
+                        <div class="step-num">3</div>
+                        <div class="step-text">Preview the image and click <strong>DOWNLOAD IMAGE</strong> — your file saves automatically.</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- FOOTER -->
+        <footer>
+            <i class="fa-brands fa-pinterest"></i>
+            Pinterest Downloader &mdash; Free &amp; Fast
+        </footer>
+
+        <script>
+            /* ── TOAST ── */
+            function showToast(msg, type = "success") {
+                const container = document.getElementById("toast-container");
+                const toast = document.createElement("div");
+                toast.className = `toast ${type}`;
+                const icon = type === "success" ? '<i class="fa-solid fa-circle-check"></i>' : '<i class="fa-solid fa-circle-xmark"></i>';
+                toast.innerHTML = `${icon} ${msg}`;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.classList.add("fade-out");
+                    toast.addEventListener("animationend", () => toast.remove());
+                }, 3500);
+            }
+
+            /* ── FETCH PIN ── */
+            async function fetchPin() {
+                const input = document.getElementById("urlInput");
+                const url = input.value.trim();
+
+                if (!url) {
+                    showToast("Please paste a Pinterest URL.", "error");
+                    return;
+                }
+                if (!url.includes("pin") && !url.includes("pinterest")) {
+                    showToast("Invalid Pinterest URL.", "error");
+                    return;
+                }
+
+                setLoading(true);
+                document.getElementById("result-section").style.display = "none";
+
+                const apiUrl = `https://apis.prexzyvilla.site/download/pinterestV2?url=${encodeURIComponent(url)}`;
+
+                /* Proxy builders — most reliable first */
+                const proxyBuilders = [u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`, u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`, u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, u => `https://thingproxy.freeboard.io/fetch/${u}`];
+
+                let data = null;
+                let lastError = "";
+
+                /* Try direct first (in case API has CORS headers) */
+                try {
+                    const res = await fetch(apiUrl, { signal: AbortSignal.timeout(8000) });
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (json && json.status) data = json;
+                    }
+                } catch (e) {
+                    lastError = e.message;
+                }
+
+                /* If direct failed, try each proxy */
+                if (!data) {
+                    for (const builder of proxyBuilders) {
+                        try {
+                            const proxyUrl = builder(apiUrl);
+                            const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(10000) });
+                            if (!res.ok) continue;
+                            const text = await res.text();
+                            const json = JSON.parse(text);
+                            if (json && json.status) {
+                                data = json;
+                                break;
+                            }
+                            if (json && json.data) {
+                                data = json;
+                                break;
+                            }
+                        } catch (e) {
+                            lastError = e.message;
+                        }
+                    }
+                }
+
+                setLoading(false);
+
+                if (!data || !data.data) {
+                    showToast("Failed to fetch. Try a different Pinterest URL.", "error");
+                    console.error("Last error:", lastError);
+                    return;
+                }
+
+                const { thumb, image } = data.data;
+
+                if (!thumb && !image) {
+                    showToast("No image found for this pin.", "error");
+                    return;
+                }
+
+                /* Show preview using thumb (or image as fallback) */
+                const previewImg = document.getElementById("previewImg");
+                previewImg.src = "";
+                previewImg.onerror = () => {
+                    if (image && previewImg.src !== image) previewImg.src = image;
+                };
+                previewImg.src = thumb || image;
+
+                /* Download link opens image link → auto-download */
+                const dlBtn = document.getElementById("downloadBtn");
+                dlBtn.href = image || thumb;
+                dlBtn.setAttribute("target", "_blank");
+                dlBtn.setAttribute("rel", "noopener noreferrer");
+
+                document.getElementById("result-section").style.display = "block";
+                document.getElementById("result-section").scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+                showToast("Image fetched successfully!", "success");
+            }
+
+            function setLoading(state) {
+                const btn = document.getElementById("fetchBtn");
+                const icon = document.getElementById("btnIcon");
+                const text = document.getElementById("btnText");
+                btn.disabled = state;
+                if (state) {
+                    icon.className = "fa-solid fa-circle-notch fa-spin-custom";
+                    text.textContent = "LOADING...";
+                } else {
+                    icon.className = "fa-solid fa-magnifying-glass";
+                    text.textContent = "FETCH";
+                }
+            }
+
+            /* Allow pressing Enter in input */
+            document.getElementById("urlInput").addEventListener("keydown", e => {
+                if (e.key === "Enter") fetchPin();
+            });
+        </script>
+    </body>
+</html>
